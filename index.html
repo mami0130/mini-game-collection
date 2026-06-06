@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ミニゲームコレクション</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', sans-serif; background: #0f0f23; color: #e0e0e0; min-height: 100vh; }
+
+/* Menu */
+#menu { display: flex; flex-direction: column; align-items: center; padding: 30px 20px; }
+#menu h1 { font-size: 2.2em; margin-bottom: 10px; background: linear-gradient(135deg, #ff6b6b, #ffd93d, #6bcb77, #4d96ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+#menu p { color: #888; margin-bottom: 30px; }
+.category { width: 100%; max-width: 800px; margin-bottom: 25px; }
+.category h2 { font-size: 1.1em; color: #888; margin-bottom: 10px; padding-left: 5px; }
+.games-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.game-card { background: #1a1a2e; border: 1px solid #333; border-radius: 12px; padding: 18px; cursor: pointer; transition: all 0.2s; }
+.game-card:hover { transform: translateY(-3px); border-color: #4d96ff; box-shadow: 0 6px 20px rgba(77,150,255,0.15); }
+.game-card .icon { font-size: 2em; margin-bottom: 8px; }
+.game-card .name { font-size: 1.1em; font-weight: 600; margin-bottom: 4px; }
+.game-card .desc { font-size: 0.8em; color: #888; }
+
+/* Game container */
+#game-container { display: none; padding: 20px; max-width: 900px; margin: 0 auto; }
+#game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+#game-header h2 { font-size: 1.5em; }
+.btn { background: #2a2a4a; border: 1px solid #444; color: #e0e0e0; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 0.9em; transition: all 0.2s; }
+.btn:hover { background: #3a3a5a; border-color: #4d96ff; }
+.btn-primary { background: #4d96ff; border-color: #4d96ff; color: #fff; }
+.btn-primary:hover { background: #3a7be0; }
+#game-area { display: flex; flex-direction: column; align-items: center; }
+.status { margin: 15px 0; font-size: 1em; color: #aaa; text-align: center; }
+.controls { display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; justify-content: center; }
+
+/* Sudoku */
+.sudoku-grid { display: grid; grid-template-columns: repeat(9, 44px); gap: 1px; background: #444; border: 2px solid #888; }
+.sudoku-grid .cell { width: 44px; height: 44px; background: #1a1a2e; display: flex; align-items: center; justify-content: center; font-size: 1.2em; cursor: pointer; transition: background 0.15s; }
+.sudoku-grid .cell:hover { background: #2a2a4a; }
+.sudoku-grid .cell.fixed { color: #4d96ff; font-weight: 700; }
+.sudoku-grid .cell.selected { background: #2a2a5a; }
+.sudoku-grid .cell.error { color: #ff6b6b; }
+.sudoku-grid .cell:nth-child(3n) { border-right: 2px solid #888; }
+.sudoku-grid .cell:nth-child(n+19):nth-child(-n+27),
+.sudoku-grid .cell:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid #888; }
+.num-pad { display: flex; gap: 6px; margin-top: 15px; flex-wrap: wrap; justify-content: center; }
+.num-pad .btn { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 1.1em; }
+
+/* Lights Out */
+.lights-grid { display: grid; grid-template-columns: repeat(5, 60px); gap: 4px; }
+.lights-grid .cell { width: 60px; height: 60px; border-radius: 8px; cursor: pointer; transition: all 0.2s; border: 2px solid #333; }
+.lights-grid .cell.on { background: #ffd93d; border-color: #ffd93d; box-shadow: 0 0 15px rgba(255,217,61,0.4); }
+.lights-grid .cell.off { background: #1a1a2e; }
+
+/* Maze */
+.maze-grid { display: grid; gap: 0; }
+.maze-grid .cell { width: 28px; height: 28px; }
+.maze-grid .wall { background: #333; }
+.maze-grid .path { background: #1a1a2e; }
+.maze-grid .player { background: #4d96ff; border-radius: 50%; }
+.maze-grid .goal { background: #6bcb77; border-radius: 4px; }
+.maze-grid .visited { background: #1a1a3e; }
+.dpad { display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 4px; margin-top: 15px; }
+.dpad .btn { width: 50px; height: 50px; font-size: 1.3em; padding: 0; display: flex; align-items: center; justify-content: center; }
+.dpad .empty { visibility: hidden; }
+
+/* Sokoban */
+.sokoban-grid { display: grid; gap: 0; }
+.sokoban-grid .cell { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 1.2em; }
+.sokoban-grid .wall { background: #555; }
+.sokoban-grid .floor { background: #1a1a2e; }
+.sokoban-grid .target { background: #2a1a2e; }
+.sokoban-grid .box { background: #b8860b; border-radius: 4px; }
+.sokoban-grid .box-on-target { background: #6bcb77; border-radius: 4px; }
+.sokoban-grid .player { background: #4d96ff; border-radius: 50%; }
+
+/* Slide Puzzle */
+.slide-grid { display: grid; grid-template-columns: repeat(4, 70px); gap: 3px; }
+.slide-grid .tile { width: 70px; height: 70px; background: #2a3a6a; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.4em; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+.slide-grid .tile:hover { background: #3a4a7a; }
+.slide-grid .tile.empty { background: transparent; cursor: default; }
+
+/* Memory */
+.memory-grid { display: grid; grid-template-columns: repeat(4, 75px); gap: 8px; }
+.memory-grid .card { width: 75px; height: 90px; border-radius: 10px; cursor: pointer; transition: transform 0.3s; perspective: 400px; position: relative; }
+.memory-grid .card-inner { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.4s; }
+.memory-grid .card.flipped .card-inner { transform: rotateY(180deg); }
+.memory-grid .card-front, .memory-grid .card-back { position: absolute; width: 100%; height: 100%; border-radius: 10px; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; }
+.memory-grid .card-front { background: linear-gradient(135deg, #2a2a5a, #3a3a6a); border: 2px solid #444; font-size: 1.5em; }
+.memory-grid .card-back { background: #1a1a2e; border: 2px solid #555; transform: rotateY(180deg); font-size: 2em; }
+.memory-grid .card.matched { opacity: 0.5; pointer-events: none; }
+
+/* Hanoi */
+.hanoi-container { display: flex; gap: 20px; align-items: flex-end; }
+.hanoi-peg { display: flex; flex-direction: column-reverse; align-items: center; width: 140px; min-height: 180px; border-bottom: 4px solid #555; position: relative; cursor: pointer; padding-top: 20px; }
+.hanoi-peg::before { content: ''; position: absolute; bottom: 0; width: 4px; height: 100%; background: #555; }
+.hanoi-peg.selected { border-bottom-color: #4d96ff; }
+.hanoi-peg.selected::before { background: #4d96ff; }
+.hanoi-disk { height: 24px; border-radius: 12px; margin-bottom: 2px; z-index: 1; transition: all 0.2s; }
+
+/* Simon */
+.simon-board { display: grid; grid-template-columns: repeat(2, 120px); gap: 8px; }
+.simon-board .pad { width: 120px; height: 120px; border-radius: 16px; cursor: pointer; transition: all 0.15s; opacity: 0.6; border: 3px solid transparent; }
+.simon-board .pad:hover { opacity: 0.8; }
+.simon-board .pad.active { opacity: 1; transform: scale(1.05); border-color: #fff; }
+.simon-board .pad.red { background: #ff6b6b; }
+.simon-board .pad.green { background: #6bcb77; }
+.simon-board .pad.blue { background: #4d96ff; }
+.simon-board .pad.yellow { background: #ffd93d; }
+
+/* Instructions */
+.help-box { background: #16213e; border: 1px solid #334; border-radius: 10px; padding: 16px 20px; margin-bottom: 18px; max-width: 500px; width: 100%; font-size: 0.88em; line-height: 1.7; color: #bbb; }
+.help-box summary { cursor: pointer; font-size: 1em; font-weight: 600; color: #e0e0e0; list-style: none; display: flex; align-items: center; gap: 8px; }
+.help-box summary::-webkit-details-marker { display: none; }
+.help-box summary::before { content: '▶'; font-size: 0.7em; transition: transform 0.2s; display: inline-block; }
+.help-box[open] summary::before { transform: rotate(90deg); }
+.help-box .help-content { margin-top: 12px; }
+.help-box h4 { color: #4d96ff; font-size: 0.9em; margin: 10px 0 4px 0; }
+.help-box h4:first-child { margin-top: 0; }
+.help-box ul { padding-left: 18px; margin: 0; }
+.help-box kbd { background: #2a2a4a; border: 1px solid #444; border-radius: 4px; padding: 1px 6px; font-size: 0.9em; color: #ddd; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .sudoku-grid { grid-template-columns: repeat(9, 36px); }
+  .sudoku-grid .cell { width: 36px; height: 36px; font-size: 1em; }
+  .slide-grid { grid-template-columns: repeat(4, 60px); }
+  .slide-grid .tile { width: 60px; height: 60px; font-size: 1.2em; }
+  .memory-grid .card { width: 65px; height: 78px; }
+  .hanoi-peg { width: 110px; }
+}
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>ミニゲームコレクション</h1>
+  <p>8つのパズルゲームで遊ぼう</p>
+
+  <div class="category">
+    <h2>🔢 数字・論理系</h2>
+    <div class="games-row">
+      <div class="game-card" onclick="startGame('sudoku')">
+        <div class="icon">🔢</div>
+        <div class="name">数独</div>
+        <div class="desc">9x9のグリッドに数字を埋めよう</div>
+      </div>
+      <div class="game-card" onclick="startGame('lights')">
+        <div class="icon">💡</div>
+        <div class="name">ライツアウト</div>
+        <div class="desc">全てのライトを消そう</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="category">
+    <h2>🗺️ 空間・移動系</h2>
+    <div class="games-row">
+      <div class="game-card" onclick="startGame('maze')">
+        <div class="icon">🏃</div>
+        <div class="name">迷路</div>
+        <div class="desc">ゴールを目指して進もう</div>
+      </div>
+      <div class="game-card" onclick="startGame('sokoban')">
+        <div class="icon">📦</div>
+        <div class="name">倉庫番</div>
+        <div class="desc">箱を所定の場所へ押そう</div>
+      </div>
+      <div class="game-card" onclick="startGame('slide')">
+        <div class="icon">🧩</div>
+        <div class="name">15パズル</div>
+        <div class="desc">タイルをスライドして並べよう</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="category">
+    <h2>🧠 記憶・推理系</h2>
+    <div class="games-row">
+      <div class="game-card" onclick="startGame('memory')">
+        <div class="icon">🃏</div>
+        <div class="name">神経衰弱</div>
+        <div class="desc">ペアのカードを見つけよう</div>
+      </div>
+      <div class="game-card" onclick="startGame('hanoi')">
+        <div class="icon">🗼</div>
+        <div class="name">ハノイの塔</div>
+        <div class="desc">円盤を全て右の柱へ移そう</div>
+      </div>
+      <div class="game-card" onclick="startGame('simon')">
+        <div class="icon">🎵</div>
+        <div class="name">サイモン</div>
+        <div class="desc">光の順番を覚えて再現しよう</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="game-container">
+  <div id="game-header">
+    <h2 id="game-title"></h2>
+    <button class="btn" onclick="backToMenu()">← メニュー</button>
+  </div>
+  <div id="game-area"></div>
+</div>
+
+<script>
+function startGame(id) {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('game-container').style.display = 'block';
+  games[id].init();
+}
+
+function backToMenu() {
+  document.getElementById('menu').style.display = 'flex';
+  document.getElementById('game-container').style.display = 'none';
+  document.getElementById('game-area').innerHTML = '';
+}
+
+const games = {};
+
+// ===== SUDOKU =====
+games.sudoku = {
+  board: [], solution: [], selected: null,
+  init() {
+    document.getElementById('game-title').textContent = '🔢 数独';
+    this.generate();
+    this.render();
+  },
+  generate() {
+    const base = [
+      [5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
+      [8,5,9,7,6,1,4,2,3],[4,2,6,8,5,3,7,9,1],[7,1,3,9,2,4,8,5,6],
+      [9,6,1,5,3,7,2,8,4],[2,8,7,4,1,9,6,3,5],[3,4,5,2,8,6,1,7,9]
+    ];
+    const perm = [1,2,3,4,5,6,7,8,9].sort(() => Math.random() - 0.5);
+    this.solution = base.map(r => r.map(v => perm[v - 1]));
+    this.board = this.solution.map(r => [...r]);
+    let remove = 40;
+    while (remove > 0) {
+      const r = Math.floor(Math.random() * 9), c = Math.floor(Math.random() * 9);
+      if (this.board[r][c] !== 0) { this.board[r][c] = 0; remove--; }
+    }
+    this.fixed = this.board.map(r => r.map(v => v !== 0));
+  },
+  render() {
+    const area = document.getElementById('game-area');
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li>9x9のグリッドに1〜9の数字を埋めます</li>
+        <li>各行・各列・各3x3ブロックに同じ数字は入りません</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>空いているマスをクリックして選択</li>
+        <li>下の数字ボタンで数字を入力</li>
+        <li>「消」ボタンで入力を消去</li>
+        <li><span style="color:#4d96ff">青い数字</span>は最初から配置済み（変更不可）</li>
+        <li><span style="color:#ff6b6b">赤い数字</span>は間違いを示します</li>
+      </ul>
+    </div></details>`;
+    html += '<div class="sudoku-grid">';
+    for (let r = 0; r < 9; r++)
+      for (let c = 0; c < 9; c++) {
+        const val = this.board[r][c];
+        const cls = ['cell'];
+        if (this.fixed[r][c]) cls.push('fixed');
+        if (this.selected && this.selected[0] === r && this.selected[1] === c) cls.push('selected');
+        if (val && val !== this.solution[r][c]) cls.push('error');
+        html += `<div class="${cls.join(' ')}" onclick="games.sudoku.select(${r},${c})">${val || ''}</div>`;
+      }
+    html += '</div><div class="num-pad">';
+    for (let i = 1; i <= 9; i++)
+      html += `<button class="btn" onclick="games.sudoku.place(${i})">${i}</button>`;
+    html += `<button class="btn" onclick="games.sudoku.place(0)">消</button></div>`;
+    html += '<div class="status" id="sudoku-status"></div>';
+    html += '<div class="controls"><button class="btn btn-primary" onclick="games.sudoku.init()">新しいパズル</button></div>';
+    area.innerHTML = html;
+  },
+  select(r, c) { if (!this.fixed[r][c]) { this.selected = [r, c]; this.render(); } },
+  place(n) {
+    if (!this.selected) return;
+    const [r, c] = this.selected;
+    this.board[r][c] = n;
+    this.render();
+    if (this.board.every((row, ri) => row.every((v, ci) => v === this.solution[ri][ci])))
+      document.getElementById('sudoku-status').textContent = '🎉 クリア！おめでとう！';
+  }
+};
+
+// ===== LIGHTS OUT =====
+games.lights = {
+  grid: [], moves: 0,
+  init() {
+    document.getElementById('game-title').textContent = '💡 ライツアウト';
+    this.grid = Array.from({length: 5}, () => Array(5).fill(false));
+    for (let i = 0; i < 15; i++) {
+      const r = Math.floor(Math.random() * 5), c = Math.floor(Math.random() * 5);
+      this.toggle(r, c, true);
+    }
+    this.moves = 0;
+    this.render();
+  },
+  toggle(r, c, setup) {
+    const flip = [[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]];
+    flip.forEach(([rr,cc]) => {
+      if (rr >= 0 && rr < 5 && cc >= 0 && cc < 5) this.grid[rr][cc] = !this.grid[rr][cc];
+    });
+    if (!setup) { this.moves++; this.render(); }
+  },
+  render() {
+    const area = document.getElementById('game-area');
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li>全ての黄色いライトを消せばクリアです</li>
+        <li>マスをクリックすると、そのマスと上下左右のライトが反転します（点灯⇔消灯）</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>マスをクリックするだけ！</li>
+        <li>どの順番で押すかが攻略のカギです</li>
+      </ul>
+    </div></details>`;
+    html += '<div class="lights-grid">';
+    for (let r = 0; r < 5; r++)
+      for (let c = 0; c < 5; c++)
+        html += `<div class="cell ${this.grid[r][c] ? 'on' : 'off'}" onclick="games.lights.toggle(${r},${c})"></div>`;
+    html += '</div>';
+    const won = this.grid.every(r => r.every(v => !v));
+    html += `<div class="status">${won ? '🎉 クリア！' : ''} 手数: ${this.moves}</div>`;
+    html += '<div class="controls"><button class="btn btn-primary" onclick="games.lights.init()">リセット</button></div>';
+    area.innerHTML = html;
+  }
+};
+
+// ===== MAZE =====
+games.maze = {
+  grid: [], player: null, goal: null, cols: 21, rows: 15, moves: 0, startTime: 0,
+  init() {
+    document.getElementById('game-title').textContent = '🏃 迷路';
+    this.generate();
+    this.moves = 0;
+    this.startTime = Date.now();
+    this.render();
+    document.onkeydown = e => {
+      const map = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1],w:[-1,0],s:[1,0],a:[0,-1],d:[0,1]};
+      if (map[e.key]) { e.preventDefault(); this.move(...map[e.key]); }
+    };
+  },
+  generate() {
+    const R = this.rows, C = this.cols;
+    this.grid = Array.from({length: R}, () => Array(C).fill(1));
+    const carve = (r, c) => {
+      this.grid[r][c] = 0;
+      const dirs = [[-2,0],[2,0],[0,-2],[0,2]].sort(() => Math.random() - 0.5);
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr, nc = c + dc;
+        if (nr > 0 && nr < R && nc > 0 && nc < C && this.grid[nr][nc] === 1) {
+          this.grid[r + dr/2][c + dc/2] = 0;
+          carve(nr, nc);
+        }
+      }
+    };
+    carve(1, 1);
+    this.player = [1, 1];
+    this.goal = [R - 2, C - 2];
+    this.grid[this.goal[0]][this.goal[1]] = 0;
+  },
+  move(dr, dc) {
+    const [pr, pc] = this.player;
+    const nr = pr + dr, nc = pc + dc;
+    if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols && this.grid[nr][nc] !== 1) {
+      this.player = [nr, nc];
+      this.moves++;
+      this.render();
+    }
+  },
+  render() {
+    const area = document.getElementById('game-area');
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li><span style="color:#4d96ff">青いマス</span>（自分）を<span style="color:#6bcb77">緑のマス</span>（ゴール）まで導きましょう</li>
+        <li>少ない歩数・短い時間でクリアを目指そう！</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>キーボード: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> または <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></li>
+        <li>画面下の方向ボタンでも移動できます</li>
+      </ul>
+    </div></details>`;
+    html += `<div class="maze-grid" style="grid-template-columns:repeat(${this.cols},28px)">`;
+    for (let r = 0; r < this.rows; r++)
+      for (let c = 0; c < this.cols; c++) {
+        let cls = this.grid[r][c] === 1 ? 'wall' : 'path';
+        if (r === this.player[0] && c === this.player[1]) cls = 'player';
+        else if (r === this.goal[0] && c === this.goal[1]) cls = 'goal';
+        html += `<div class="cell ${cls}"></div>`;
+      }
+    html += '</div>';
+    const won = this.player[0] === this.goal[0] && this.player[1] === this.goal[1];
+    const elapsed = ((Date.now() - this.startTime) / 1000).toFixed(1);
+    html += `<div class="status">${won ? '🎉 ゴール！' : '緑のマスを目指そう'} 歩数: ${this.moves}　時間: ${elapsed}秒</div>`;
+    html += `<div class="dpad">
+      <div class="empty"></div><button class="btn" onclick="games.maze.move(-1,0)">↑</button><div class="empty"></div>
+      <button class="btn" onclick="games.maze.move(0,-1)">←</button><div class="empty"></div><button class="btn" onclick="games.maze.move(0,1)">→</button>
+      <div class="empty"></div><button class="btn" onclick="games.maze.move(1,0)">↓</button><div class="empty"></div>
+    </div>`;
+    html += '<div class="controls"><button class="btn btn-primary" onclick="games.maze.init()">新しい迷路</button></div>';
+    area.innerHTML = html;
+  }
+};
+
+// ===== SOKOBAN =====
+games.sokoban = {
+  levels: [
+    { map: [
+      "########",
+      "#   # .#",
+      "# $   .#",
+      "#  $# .#",
+      "# @$ #.#",
+      "#    ###",
+      "########"
+    ]},
+    { map: [
+      "#######",
+      "#.@ # #",
+      "#$* $ #",
+      "#   $ #",
+      "# ..  #",
+      "#  *  #",
+      "#######"
+    ]},
+    { map: [
+      "  ####  ",
+      "###  ###",
+      "#  $   #",
+      "# .$.  #",
+      "#  $@  #",
+      "### .###",
+      "  ####  "
+    ]}
+  ],
+  level: 0, grid: [], player: null, moves: 0,
+  init() {
+    document.getElementById('game-title').textContent = '📦 倉庫番';
+    this.loadLevel();
+    document.onkeydown = e => {
+      const map = {ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+      if (map[e.key]) { e.preventDefault(); this.move(...map[e.key]); }
+    };
+  },
+  loadLevel() {
+    const lvl = this.levels[this.level];
+    this.moves = 0;
+    this.grid = [];
+    this.targets = [];
+    const maxC = Math.max(...lvl.map.map(r => r.length));
+    for (let r = 0; r < lvl.map.length; r++) {
+      this.grid[r] = [];
+      for (let c = 0; c < maxC; c++) {
+        const ch = (lvl.map[r] || '')[c] || ' ';
+        if (ch === '@') { this.player = [r, c]; this.grid[r][c] = ' '; }
+        else if (ch === '+') { this.player = [r, c]; this.grid[r][c] = '.'; this.targets.push([r,c]); }
+        else if (ch === '$') { this.grid[r][c] = '$'; }
+        else if (ch === '*') { this.grid[r][c] = '*'; this.targets.push([r,c]); }
+        else if (ch === '.') { this.grid[r][c] = '.'; this.targets.push([r,c]); }
+        else { this.grid[r][c] = ch; }
+      }
+    }
+    this.render();
+  },
+  move(dr, dc) {
+    const [pr, pc] = this.player;
+    const nr = pr + dr, nc = pc + dc;
+    const cell = this.grid[nr]?.[nc];
+    if (!cell || cell === '#') return;
+    if (cell === '$' || cell === '*') {
+      const bnr = nr + dr, bnc = nc + dc;
+      const bcell = this.grid[bnr]?.[bnc];
+      if (!bcell || bcell === '#' || bcell === '$' || bcell === '*') return;
+      this.grid[bnr][bnc] = (bcell === '.') ? '*' : '$';
+      this.grid[nr][nc] = this.isTarget(nr, nc) ? '.' : ' ';
+    }
+    this.player = [nr, nc];
+    this.moves++;
+    this.render();
+  },
+  isTarget(r, c) { return this.targets.some(([tr,tc]) => tr === r && tc === c); },
+  render() {
+    const area = document.getElementById('game-area');
+    const rows = this.grid.length, cols = this.grid[0].length;
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li>😊を操作して📦を全て ✖ の場所へ押し込めばクリア</li>
+        <li>箱は押すことしかできません（引けない）</li>
+        <li>壁や他の箱がある方向には押せません</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>キーボード: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></li>
+        <li>画面下の方向ボタンでも移動できます</li>
+        <li>詰まったら「リセット」でやり直し</li>
+      </ul>
+    </div></details>`;
+    html += `<div class="sokoban-grid" style="grid-template-columns:repeat(${cols},36px)">`;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        let cls = 'floor', txt = '';
+        const cell = this.grid[r][c];
+        if (r === this.player[0] && c === this.player[1]) { cls = 'player'; txt = '😊'; }
+        else if (cell === '#') { cls = 'wall'; }
+        else if (cell === '$') { cls = 'box'; txt = '📦'; }
+        else if (cell === '*') { cls = 'box-on-target'; txt = '📦'; }
+        else if (cell === '.') { cls = 'target'; txt = '✖'; }
+        else if (cell === ' ') { cls = 'floor'; }
+        html += `<div class="cell ${cls}">${txt}</div>`;
+      }
+    html += '</div>';
+    const won = this.grid.every(r => r.every(c => c !== '$'));
+    html += `<div class="status">${won ? '🎉 クリア！' : `レベル ${this.level + 1} / ${this.levels.length}`}　手数: ${this.moves}</div>`;
+    html += `<div class="dpad">
+      <div class="empty"></div><button class="btn" onclick="games.sokoban.move(-1,0)">↑</button><div class="empty"></div>
+      <button class="btn" onclick="games.sokoban.move(0,-1)">←</button><div class="empty"></div><button class="btn" onclick="games.sokoban.move(0,1)">→</button>
+      <div class="empty"></div><button class="btn" onclick="games.sokoban.move(1,0)">↓</button><div class="empty"></div>
+    </div>`;
+    html += '<div class="controls">';
+    html += '<button class="btn" onclick="games.sokoban.loadLevel()">リセット</button>';
+    if (won && this.level < this.levels.length - 1)
+      html += `<button class="btn btn-primary" onclick="games.sokoban.level++;games.sokoban.loadLevel()">次のレベル →</button>`;
+    html += '</div>';
+    area.innerHTML = html;
+  }
+};
+
+// ===== SLIDE PUZZLE =====
+games.slide = {
+  tiles: [], moves: 0,
+  init() {
+    document.getElementById('game-title').textContent = '🧩 15パズル';
+    this.tiles = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0];
+    this.moves = 0;
+    for (let i = 0; i < 200; i++) {
+      const empty = this.tiles.indexOf(0);
+      const er = Math.floor(empty / 4), ec = empty % 4;
+      const dirs = [[-1,0],[1,0],[0,-1],[0,1]].filter(([dr,dc]) => {
+        const nr = er+dr, nc = ec+dc;
+        return nr >= 0 && nr < 4 && nc >= 0 && nc < 4;
+      });
+      const [dr, dc] = dirs[Math.floor(Math.random() * dirs.length)];
+      const ni = (er+dr)*4 + (ec+dc);
+      [this.tiles[empty], this.tiles[ni]] = [this.tiles[ni], this.tiles[empty]];
+    }
+    this.moves = 0;
+    this.render();
+  },
+  click(i) {
+    const empty = this.tiles.indexOf(0);
+    const er = Math.floor(empty/4), ec = empty%4;
+    const cr = Math.floor(i/4), cc = i%4;
+    if (Math.abs(er-cr) + Math.abs(ec-cc) === 1) {
+      [this.tiles[empty], this.tiles[i]] = [this.tiles[i], this.tiles[empty]];
+      this.moves++;
+      this.render();
+    }
+  },
+  render() {
+    const area = document.getElementById('game-area');
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li>数字を1〜15の順番に左上から並べればクリア</li>
+        <li>空きマスの隣のタイルだけ動かせます</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>動かしたいタイルをクリックするだけ！</li>
+        <li>空きマスに隣接するタイルがスライドします</li>
+      </ul>
+    </div></details>`;
+    html += '<div class="slide-grid">';
+    this.tiles.forEach((t, i) => {
+      html += `<div class="tile ${t === 0 ? 'empty' : ''}" onclick="games.slide.click(${i})">${t || ''}</div>`;
+    });
+    html += '</div>';
+    const won = this.tiles.every((t, i) => t === (i + 1) % 16);
+    html += `<div class="status">${won ? '🎉 クリア！' : ''} 手数: ${this.moves}</div>`;
+    html += '<div class="controls"><button class="btn btn-primary" onclick="games.slide.init()">シャッフル</button></div>';
+    area.innerHTML = html;
+  }
+};
+
+// ===== MEMORY =====
+games.memory = {
+  cards: [], flipped: [], matched: [], moves: 0, lock: false,
+  emojis: ['🍎','🍊','🍋','🍇','🌸','🔥','⭐','🌈'],
+  init() {
+    document.getElementById('game-title').textContent = '🃏 神経衰弱';
+    const pairs = [...this.emojis, ...this.emojis];
+    this.cards = pairs.sort(() => Math.random() - 0.5);
+    this.flipped = []; this.matched = []; this.moves = 0; this.lock = false;
+    this.render();
+  },
+  flip(i) {
+    if (this.lock || this.flipped.includes(i) || this.matched.includes(i)) return;
+    this.flipped.push(i);
+    this.render();
+    if (this.flipped.length === 2) {
+      this.moves++;
+      this.lock = true;
+      const [a, b] = this.flipped;
+      if (this.cards[a] === this.cards[b]) {
+        this.matched.push(a, b);
+        this.flipped = [];
+        this.lock = false;
+        this.render();
+      } else {
+        setTimeout(() => { this.flipped = []; this.lock = false; this.render(); }, 800);
+      }
+    }
+  },
+  render() {
+    const area = document.getElementById('game-area');
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li>カードを2枚めくって同じ絵柄ならペア成立！</li>
+        <li>全てのペアを見つければクリアです</li>
+        <li>少ない試行回数でのクリアを目指そう</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>カードをクリックしてめくります</li>
+        <li>2枚めくって不一致なら自動で裏に戻ります</li>
+        <li>カードの位置を覚えておくのがコツ！</li>
+      </ul>
+    </div></details>`;
+    html += '<div class="memory-grid">';
+    this.cards.forEach((emoji, i) => {
+      const show = this.flipped.includes(i) || this.matched.includes(i);
+      const matchedCls = this.matched.includes(i) ? ' matched' : '';
+      html += `<div class="card ${show ? 'flipped' : ''}${matchedCls}" onclick="games.memory.flip(${i})">
+        <div class="card-inner">
+          <div class="card-front">?</div>
+          <div class="card-back">${emoji}</div>
+        </div></div>`;
+    });
+    html += '</div>';
+    const won = this.matched.length === this.cards.length;
+    html += `<div class="status">${won ? '🎉 全ペア発見！' : ''} 試行回数: ${this.moves}　残り: ${(this.cards.length - this.matched.length) / 2}ペア</div>`;
+    html += '<div class="controls"><button class="btn btn-primary" onclick="games.memory.init()">リセット</button></div>';
+    area.innerHTML = html;
+  }
+};
+
+// ===== HANOI =====
+games.hanoi = {
+  pegs: [[], [], []], numDisks: 4, moves: 0, selectedPeg: null,
+  colors: ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#cc65fe','#ff9f43','#ee5a24'],
+  init() {
+    document.getElementById('game-title').textContent = '🗼 ハノイの塔';
+    this.pegs = [[], [], []];
+    for (let i = this.numDisks; i >= 1; i--) this.pegs[0].push(i);
+    this.moves = 0;
+    this.selectedPeg = null;
+    this.render();
+  },
+  selectPeg(p) {
+    if (this.selectedPeg === null) {
+      if (this.pegs[p].length > 0) { this.selectedPeg = p; this.render(); }
+    } else {
+      if (p !== this.selectedPeg) {
+        const from = this.pegs[this.selectedPeg];
+        const to = this.pegs[p];
+        if (from.length > 0 && (to.length === 0 || to[to.length - 1] > from[from.length - 1])) {
+          to.push(from.pop());
+          this.moves++;
+        }
+      }
+      this.selectedPeg = null;
+      this.render();
+    }
+  },
+  render() {
+    const area = document.getElementById('game-area');
+    const maxW = 120;
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li>左の柱にある全ての円盤を右の柱へ移動させればクリア</li>
+        <li>一度に動かせるのは1枚だけ</li>
+        <li>大きい円盤の上に小さい円盤は置けますが、逆はできません</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>まず移動元の柱をクリック（青くハイライト）</li>
+        <li>次に移動先の柱をクリック</li>
+        <li>「円盤 +/-」ボタンで難易度を変更できます</li>
+      </ul>
+    </div></details>`;
+    html += '<div class="hanoi-container">';
+    for (let p = 0; p < 3; p++) {
+      html += `<div class="hanoi-peg ${this.selectedPeg === p ? 'selected' : ''}" onclick="games.hanoi.selectPeg(${p})">`;
+      for (const disk of this.pegs[p]) {
+        const w = 30 + (disk / this.numDisks) * (maxW - 30);
+        html += `<div class="hanoi-disk" style="width:${w}px;background:${this.colors[disk - 1]}"></div>`;
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+    const won = this.pegs[2].length === this.numDisks;
+    const minMoves = Math.pow(2, this.numDisks) - 1;
+    html += `<div class="status">${won ? '🎉 クリア！' : '左の柱から右の柱へ全て移そう'}　手数: ${this.moves}（最小: ${minMoves}）</div>`;
+    html += '<div class="controls">';
+    html += '<button class="btn btn-primary" onclick="games.hanoi.init()">リセット</button>';
+    html += `<button class="btn" onclick="games.hanoi.numDisks=Math.max(2,games.hanoi.numDisks-1);games.hanoi.init()">円盤 -</button>`;
+    html += `<button class="btn" onclick="games.hanoi.numDisks=Math.min(7,games.hanoi.numDisks+1);games.hanoi.init()">円盤 +</button>`;
+    html += '</div>';
+    area.innerHTML = html;
+  }
+};
+
+// ===== SIMON =====
+games.simon = {
+  sequence: [], playerSeq: [], round: 0, playing: false, bestScore: 0,
+  colors: ['red','green','blue','yellow'],
+  sounds: null,
+  init() {
+    document.getElementById('game-title').textContent = '🎵 サイモン';
+    this.sequence = [];
+    this.playerSeq = [];
+    this.round = 0;
+    this.playing = false;
+    this.initAudio();
+    this.render();
+  },
+  initAudio() {
+    try {
+      this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch(e) {}
+  },
+  playTone(freq, dur) {
+    if (!this.audioCtx) return;
+    const osc = this.audioCtx.createOscillator();
+    const gain = this.audioCtx.createGain();
+    osc.connect(gain); gain.connect(this.audioCtx.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.value = 0.3;
+    osc.start(); osc.stop(this.audioCtx.currentTime + dur / 1000);
+  },
+  freqs: [261, 329, 392, 523],
+  async startRound() {
+    this.playing = true;
+    this.sequence.push(Math.floor(Math.random() * 4));
+    this.round = this.sequence.length;
+    this.playerSeq = [];
+    this.render();
+    await this.sleep(500);
+    for (let i = 0; i < this.sequence.length; i++) {
+      const c = this.sequence[i];
+      this.activePad = c;
+      this.playTone(this.freqs[c], 300);
+      this.render();
+      await this.sleep(400);
+      this.activePad = null;
+      this.render();
+      await this.sleep(200);
+    }
+    this.playing = false;
+    this.render();
+  },
+  async padClick(i) {
+    if (this.playing) return;
+    this.playTone(this.freqs[i], 200);
+    this.playerSeq.push(i);
+    this.activePad = i;
+    this.render();
+    await this.sleep(200);
+    this.activePad = null;
+    const idx = this.playerSeq.length - 1;
+    if (this.playerSeq[idx] !== this.sequence[idx]) {
+      this.bestScore = Math.max(this.bestScore, this.round - 1);
+      this.playTone(100, 500);
+      this.render('miss');
+      return;
+    }
+    if (this.playerSeq.length === this.sequence.length) {
+      this.bestScore = Math.max(this.bestScore, this.round);
+      await this.sleep(500);
+      this.startRound();
+    } else {
+      this.render();
+    }
+  },
+  sleep(ms) { return new Promise(r => setTimeout(r, ms)); },
+  render(state) {
+    const area = document.getElementById('game-area');
+    let html = `<details class="help-box"><summary>遊び方</summary><div class="help-content">
+      <h4>ルール</h4>
+      <ul>
+        <li>光るパネルの順番を覚えて、同じ順番で押しましょう</li>
+        <li>ラウンドごとに1つずつ順番が増えていきます</li>
+        <li>間違えるとゲームオーバー！何ラウンドまで続けられるかな？</li>
+      </ul>
+      <h4>操作方法</h4>
+      <ul>
+        <li>「スタート」ボタンでゲーム開始</li>
+        <li>光った順番をよく覚えよう</li>
+        <li>表示が終わったら、同じ順番でパネルをクリック</li>
+      </ul>
+    </div></details>`;
+    html += '<div class="simon-board">';
+    for (let i = 0; i < 4; i++) {
+      const active = this.activePad === i ? ' active' : '';
+      html += `<div class="pad ${this.colors[i]}${active}" onclick="games.simon.padClick(${i})"></div>`;
+    }
+    html += '</div>';
+    let msg = '';
+    if (state === 'miss') msg = '❌ ミス！ゲームオーバー';
+    else if (this.playing) msg = '🔊 よく見て覚えよう...';
+    else if (this.round > 0) msg = `あなたの番！ (${this.playerSeq.length}/${this.sequence.length})`;
+    html += `<div class="status">${msg}　ラウンド: ${this.round}　ベスト: ${this.bestScore}</div>`;
+    html += '<div class="controls"><button class="btn btn-primary" onclick="games.simon.sequence=[];games.simon.startRound()">スタート</button></div>';
+    area.innerHTML = html;
+  }
+};
+</script>
+</body>
+</html>
